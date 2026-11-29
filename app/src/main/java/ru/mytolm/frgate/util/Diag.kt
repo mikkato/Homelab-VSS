@@ -29,6 +29,8 @@ import java.util.Locale
 object Diag {
     const val TAG = "DIAG-FRIGATE"
     private const val MAX_RECORDS = 500
+    /** Автосбор: сколько последних сессионных логов хранить (остальные — в автосбор при старте). */
+    private const val KEEP_SESSION_LOGS = 14
 
     private val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private val stampFmt = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
@@ -63,6 +65,8 @@ object Diag {
             prevRunInfo = try { sf.readText().trim() } catch (_: Exception) { null }
             installCrashHandler(cd, sf, sid)
             try { sf.writeText("$sid|RUNNING|${Date()}") } catch (_: Exception) {}
+            // Автосбор старых сессионных логов: без него filesDir/diag растёт на файл за каждый запуск
+            pruneSessionLogs(diagDir)
         }
         val prev = prevRunInfo
         val unclean = prev != null && !prev.endsWith("|SHUTDOWN")
@@ -139,6 +143,49 @@ object Diag {
         }
 
     fun dump(): String = synchronized(lock) { ring.joinToString("\n") }
+
+    /**
+     * Ручная очистка (Настройки → Логи → «Приложение» → «Очистить»): удаляет старые
+     * сессионные логи, crash-дампы и содержимое diag-trace.log. Текущая сессия
+     * сохраняется — она пишется прямо сейчас. Возвращает число удалённых файлов.
+     * После очистки баннер «Было падение» больше не появится при следующих запусках.
+     */
+    fun clearLogs(context: android.content.Context): Int {
+        var removed = 0
+        val currentName = synchronized(lock) { logFile?.name }
+        val diagDir = File(context.filesDir, "diag")
+        runCatching {
+            diagDir.listFiles { f -> isSessionLogFile(f.name, currentName) }
+                ?.forEach { if (it.delete()) removed++ }
+        }
+        // trace не удаляем (его держит маркер-запись) — обрезаем содержимое
+        runCatching { File(diagDir, "diag-trace.log").writeText("") }.onSuccess { removed++ }
+        runCatching {
+            synchronized(lock) { crashDir }?.listFiles { f ->
+                f.isFile && f.name.startsWith("diag-crash-")
+            }?.forEach { if (it.delete()) removed++ }
+        }
+        log("diag.clear", "removed=$removed")
+        return removed
+    }
+
+    /** Автосбор при старте: сессионных diag-файлов накопилось больше KEEP_SESSION_LOGS — режем старые. */
+    private fun pruneSessionLogs(diagDir: File) {
+        try {
+            val currentName = logFile?.name
+            val stale = diagDir.listFiles { f -> isSessionLogFile(f.name, currentName) }
+                ?.sortedByDescending { it.name } // имя = stamp времени, лексикографически = хронологически
+                ?.drop(KEEP_SESSION_LOGS)
+                ?: return
+            var n = 0
+            stale.forEach { if (it.delete()) n++ }
+            if (n > 0) log("diag.prune", "removed=$n keep=$KEEP_SESSION_LOGS")
+        } catch (_: Exception) {}
+    }
+
+    private fun isSessionLogFile(name: String, keepName: String?): Boolean =
+        name.startsWith("diag-") && name.endsWith(".log") &&
+            name != "diag-trace.log" && name != keepName
 
     fun pendingCrashFiles(): List<File> =
         (synchronized(lock) { crashDir })?.takeIf { it.isDirectory }

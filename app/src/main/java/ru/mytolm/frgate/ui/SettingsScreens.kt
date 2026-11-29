@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -959,6 +960,19 @@ fun LogsScreen(nav: NavHostController) {
                         savedMsg = io.getOrNull()?.let { "Сохранено в Загрузки: $it" } ?: "Ошибка записи файла"
                     }
                 }, enabled = text.isNotBlank()) { Text("Сохранить в Загрузки") }
+                // Очистка локальных логов приложения (Настройки → Логи → «Приложение»):
+                // удаляет старые сессионные логи, crash-дампы и trace; текущая сессия остаётся.
+                if (source == "app") {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            val n = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                ru.mytolm.frgate.util.Diag.clearLogs(ctx)
+                            }
+                            text = "Логи очищены (удалено файлов: $n)."
+                            savedMsg = "Логи приложения очищены — осталось только текущее заседание."
+                        }
+                    }) { Text("Очистить") }
+                }
             }
             savedMsg?.let {
                 Text(it, color = MaterialTheme.colorScheme.primary,
