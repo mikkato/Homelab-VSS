@@ -177,6 +177,9 @@
     <string name="settings_users">Пользователи и роли</string>
     <string name="settings_system">Система</string>
     <string name="settings_logs">Логи</string>
+    <string name="settings_clear_logs">Очистить логи приложения</string>
+    <string name="confirm_clear_logs_text">Удалить старые журналы приложения, crash-дампы и trace? Текущая сессия сохранится. Баннер «Было падение» больше не появится.</string>
+    <string name="logs_cleared">Логи очищены (удалено файлов: %1$d)</string>
     <string name="settings_restart">Перезапустить Frigate</string>
     <string name="confirm_restart_text">Frigate на %1$s будет перезапущен: видеонаблюдение и записи пропадут примерно на минуту. Продолжить?</string>
     <string name="confirm_delete_user_text">Удалить пользователя Frigate «%1$s»? Действие необратимо.</string>

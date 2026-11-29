@@ -44,6 +44,8 @@ fun SettingsScreen(nav: NavHostController) {
     var err by remember { mutableStateOf<String?>(null) }
     var crashNote by remember { mutableStateOf<String?>(null) }
     var confirmRestart by remember { mutableStateOf(false) }
+    var confirmClearLogs by remember { mutableStateOf(false) }
+    var clearedMsg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -213,11 +215,44 @@ fun SettingsScreen(nav: NavHostController) {
                 OutlinedButton(onClick = { nav.navigate(Routes.S_LOGS) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.settings_logs))
                 }
+                // Явная кнопка очистки локальных логов приложения (diag-сессии, crash-дампы, trace).
+                OutlinedButton(onClick = { confirmClearLogs = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_clear_logs))
+                }
                 OutlinedButton(onClick = { confirmRestart = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.settings_restart))
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    // Очистка логов приложения — через подтверждение (действие необратимо)
+    if (confirmClearLogs) {
+        AlertDialog(
+            onDismissRequest = { confirmClearLogs = false },
+            title = { Text(stringResource(R.string.settings_clear_logs)) },
+            text = { Text(stringResource(R.string.confirm_clear_logs_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearLogs = false
+                    scope.launch {
+                        val n = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            ru.mytolm.frgate.util.Diag.clearLogs(appContainer.app)
+                        }
+                        clearedMsg = appContainer.app.getString(R.string.logs_cleared, n)
+                    }
+                }) { Text(stringResource(R.string.settings_clear_logs), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearLogs = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+    clearedMsg?.let { msg ->
+        LaunchedEffect(msg) {
+            android.widget.Toast.makeText(appContainer.app, msg, android.widget.Toast.LENGTH_SHORT).show()
+            clearedMsg = null
         }
     }
 
