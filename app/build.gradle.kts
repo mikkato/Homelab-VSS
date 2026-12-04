@@ -33,11 +33,12 @@ android {
 
     defaultConfig {
         applicationId = "ru.mytolm.frgate"
-        minSdk = 35
+        // harmony-ветка: AOSP 12 / HarmonyOS 4.x (API 31) — Huawei без GMS
+        minSdk = 31
         targetSdk = 36
-        // versionCode = число коммитов (монотонно); versionName = база 2.0.0 + git-метка
+        // versionCode = число коммитов (монотонно); versionName = база + git-метка
         versionCode = gitCommits ?: 2
-        versionName = "2.0.0+" + listOfNotNull(
+        versionName = "2.2.1-a12+" + listOfNotNull(
             gitTag.ifBlank { null },
             gitSha.takeIf { it.isNotBlank() }?.let { if (gitDirty) "$it-dirty" else it }
         ).joinToString(".").ifBlank { "local" }

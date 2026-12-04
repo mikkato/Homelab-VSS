@@ -80,16 +80,27 @@ class EventWatcherService : android.app.Service() {
     }
 
     private fun ServiceCompatStartForeground(n: Notification) {
-        try {
-            // remoteMessaging: dataSync на Android 16 живёт 6 ч/сутки и роняет сервис
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
-        } catch (e: Exception) {
-            android.util.Log.e("FRGateSvc", "startForeground failed", e)
-            // лимит/нет типа — не падаем: WorkManager-сторож поднимет позже
-            try { startForeground(NOTIF_ID, n) } catch (e2: Exception) {
-                android.util.Log.e("FRGateSvc", "plain startForeground failed too", e2)
-                stopSelf()
+        // harmony-ветка: манифест объявляет dataSync (есть с API 29); remoteMessaging парсится
+        // только с API 34 и ломает установку APK на Android 12
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                return
+            } catch (e: Exception) {
+                android.util.Log.e("FRGateSvc", "startForeground(dataSync) failed", e)
             }
+        } else {
+            try {
+                startForeground(NOTIF_ID, n)
+                return
+            } catch (e: Exception) {
+                android.util.Log.e("FRGateSvc", "startForeground (pre-34) failed", e)
+            }
+        }
+        // лимит/нет типа — не падаем: WorkManager-сторож поднимет позже
+        try { startForeground(NOTIF_ID, n) } catch (e2: Exception) {
+            android.util.Log.e("FRGateSvc", "plain startForeground failed too", e2)
+            stopSelf()
         }
     }
 

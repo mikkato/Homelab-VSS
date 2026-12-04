@@ -192,6 +192,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestNotifPermission() {
+        // POST_NOTIFICATIONS — runtime-разрешение только с API 33; на API 31..32 не требуется
+        if (android.os.Build.VERSION.SDK_INT < 33) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
